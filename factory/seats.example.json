@@ -1,0 +1,23 @@
+{
+  "coordinator": {
+    "handle": "@coordinator",
+    "harness": "",
+    "model": "",
+    "effort": "",
+    "provider": ""
+  },
+  "implementer": {
+    "handle": "@implementer",
+    "harness": "",
+    "model": "",
+    "effort": "",
+    "provider": ""
+  },
+  "reviewer": {
+    "handle": "@reviewer",
+    "harness": "",
+    "model": "",
+    "effort": "",
+    "provider": ""
+  }
+}
