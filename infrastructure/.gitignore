@@ -1,0 +1,8 @@
+/.local/
+/.venv/
+__pycache__/
+*.py[cod]
+.env*
+*.log
+room*.json
+usage.json

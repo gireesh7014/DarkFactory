@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# WSL2 without Docker Desktop distro integration. Keep container paths POSIX.
+set -euo pipefail
+args=()
+for value in "$@"; do
+    case "$value" in
+        /mnt/[a-z]/*)
+            host=${value%%:*}
+            value="$(wslpath -w "$host")${value#"$host"}"
+            ;;
+    esac
+    args+=("$value")
+done
+exec docker.exe "${args[@]}"
