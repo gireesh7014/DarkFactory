@@ -8,6 +8,7 @@ This is Aaditya's preparation workspace. Only the unscored Toy exercise runs her
 
 | Need | Procedure |
 |---|---|
+| Understand the whole rehearsal, why each tool was used and what went wrong | [Aaditya’s walkthrough](aaditya-walkthrough.md) |
 | See the module acceptance tests | [Implementation plan](PLAN.md) |
 | Set up Windows, BAND, OpenCode, Docker and WSL2 | [Machine setup](environment-setup.md) |
 | Compare free hosted routes and limits | [Model trials](model-benchmark.md) |
