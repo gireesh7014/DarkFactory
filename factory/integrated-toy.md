@@ -1,0 +1,105 @@
+# Running the combined Toy factory
+
+This is a private practice procedure for Windows, BAND Desktop, OpenCode and Ubuntu WSL2. Use the [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) for the actual event. The scripts on this page target **Toy only**.
+
+## Check the current run first
+
+From PowerShell in the preparation repository, as the Windows user running BAND, use the following read-only checks.
+
+```powershell
+python -B factory/toy_room.py status
+git -C factory/.practice/infrastructure/.local/band-work/toy-result status --short --branch
+Get-ChildItem -LiteralPath factory/.practice/infrastructure/.local/band-work/checks
+```
+
+Open **Dark Factory - Integrated Toy** in BAND Desktop. Use the room ID in `factory/.practice/room-id.txt` to distinguish attempts with the same name. A saved `dispatch.txt` means delivery was attempted. Check the room before doing anything else. Do not resend or start another checker during a run. A local status query cannot grant a verdict.
+
+## Where the two packages meet
+
+| Component | Integration |
+| --- | --- |
+| [workspace.py](workspace.py) | Makes a private snapshot of selected [infrastructure tools](../infrastructure/README.md), normalizes and verifies the supplied release, prepares a fresh nested result Git repository and sets its local author to Implementer. The original scripts stay unchanged. |
+| [practice_seats.py](practice_seats.py) | Uses [prepare.py](prepare.py) to render the actual owner-qualified mentions. Installs the three complete mandates as copied BAND instructions. Pins the primary and small models and restricts the OpenCode project to one explicitly free route. |
+| [toy_room.py](toy_room.py) | Creates a room as Coordinator. Reuses Aaditya's participant check. Compares the stored instructions, executable, model, checkout and grants before allowing one human dispatch. All subsequent delegation and review happen in BAND. |
+| [toy.sh](../infrastructure/toy.sh) | The Reviewer runs the copied wrapper through WSL from the shared checkout. It serializes Docker checks, keeps logs and supplies a new output directory. The model receives the wrapper command through the dispatch. |
+| [test_integration.py](test_integration.py) | Exercises provider settings, file preservation, handle replacement, instruction comparison and preventing duplicate delivery after an uncertain send. No real messages are sent by these tests. |
+
+The private snapshot is under `factory/.practice/`. Its `mandates/` are the practice texts, distinct from any manually prepared `factory/candidate/`. The checkout starts without a scaffold, sample mandates or commits. Git excludes the local provider settings. Only the Implementer writes stage files. Do not copy existing Toy history, agent memory or configuration into a graded result.
+
+## Reproduce on a fresh machine
+
+These commands assume the [host prerequisites](../infrastructure/environment-setup.md) are present and BAND is signed in. Use a dedicated execution account. The runtime is host-native and can use a shell and Docker. BAND grants and the working directory alone do not isolate a machine.
+
+### 1. Setup and local validation
+
+Use a fresh working copy with no existing practice room, checkout or conflicting BAND identities. Run setup under the same Windows identity that will run the seats. This avoids nested Git ownership errors. Scripts refuse to overwrite existing files that differ.
+
+```powershell
+python -B factory/workspace.py
+python -B -m unittest discover -s factory -v
+python -B -m unittest discover -s factory/.practice/infrastructure -v
+Push-Location factory/.practice/infrastructure
+npm.cmd install --prefix ./runtime --no-audit --no-fund --save-exact opencode-ai@1.19.6
+wsl.exe -d Ubuntu --exec bash browser-libs.sh
+wsl.exe -d Ubuntu --exec bash setup.sh
+wsl.exe -d Ubuntu --exec bash toy.sh baseline isolated
+Pop-Location
+```
+
+Check every exit code. Skip the browser libraries step if already present. The untouched organizer starter should produce two passing and six failing checks with no Stage 1 claim. That is the expected negative control. Do not use the starter as evidence of a working application.
+
+### 2. Verify the free runtime and provision seats
+
+```powershell
+band preflight
+band list
+& ./factory/.practice/infrastructure/runtime/node_modules/opencode-ai/bin/opencode.exe models opencode
+python -B factory/practice_seats.py probe
+```
+
+The tested route was `opencode/mimo-v2.6-flash-free`. Confirm it is still explicitly free, available and acceptable for the data before use. If unavailable, stop and re-evaluate during practice. No automatic provider switch is configured. No key belongs in a mandate or a checked-in file.
+
+The following commands create real hosted practice seats and a new private room. Use them only on a fresh installation. If a partial creation failed, inspect the existing identities and settings before proceeding. Preserve all earlier evidence.
+
+```powershell
+python -B factory/practice_seats.py create
+python -B factory/toy_room.py new
+python -B factory/toy_room.py verify
+```
+
+Check that only the account owner and its three practice seats are present. The Coordinator must be able to manage the required membership. Confirm the delivery addresses with actual reciprocal replies. The probe tests startup and the verification command tests configured settings. Live runtime behavior still needs observation.
+
+### 3. Dispatch once
+
+Only after setup, from a fresh room and fresh result repository, run the following once.
+
+```powershell
+python -B factory/toy_room.py dispatch
+```
+
+This sends a single Toy task naming the four files. Only the Coordinator opens each when authorized. Do not run Aaditya's sample `practice.py`, `seats.ps1 Prepare` or `switch_practice.py` alongside this flow. They assume the original sample instructions or scaffold and a different dispatch procedure.
+
+### 4. Audit after the agents finish
+
+Review the actual full handoffs, Git commits, reviewer commands, tested revisions, report files and human interventions. Record them in [the results sheet](workflow-practice-results.md). For OpenCode usage use the private v1 command shim. Run this within the same PowerShell session.
+
+```powershell
+$room = Get-Content -LiteralPath factory/.practice/room-id.txt
+Push-Location factory/.practice/infrastructure
+$priorPath = $env:Path
+try {
+    $env:Path = "$(Resolve-Path 'runtime/node_modules/.bin');$priorPath"
+    python -B usage.py $room
+} finally {
+    $env:Path = $priorPath
+    Pop-Location
+}
+```
+
+The collector needs a session for each seat. A run that failed before delegation may only have Coordinator usage. Preserve that separately. OpenCode estimates and provider charges are distinct. A receipt or CLI history cannot stand in for the full BAND download.
+
+Follow [the submission rehearsal](../infrastructure/submission-rehearsal.md) from the **private snapshot directory**. Use the actual integrated room, actual configured texts and new checkout. Run the full four-stage audit only if the four stages were genuinely completed. Verify each RUN.md independently. The earlier smoke script recognizes a specific launch recipe and may need a different check for another service. Keep private exports and logs out of the preparation repository.
+
+## Before a graded run
+
+Require evidence from an uninterrupted rehearsal. Freeze the verified settings, generic mandates and any other standing instructions. Provision a separate, empty repository and room with cleared memory, correct permissions and a recording plan. Use the official event commands for the graded track. Toy tools must stay out of that environment. The submitted run permits no operator debugging, model changes, approvals or repeated dispatches.

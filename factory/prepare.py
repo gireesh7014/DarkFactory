@@ -10,7 +10,10 @@ import sys
 ROOT = Path(__file__).resolve().parent
 ROLES = ("coordinator", "implementer", "reviewer")
 HEADERS = ("harness", "model", "effort", "provider")
-MENTION = re.compile(r"@([\w.-]*\w)")
+# BAND accepts short handles and owner-qualified addresses. Keep punctuation
+# following a mention (for example the period ending a sentence) outside it.
+PART = r"[\w-](?:[\w.-]*\w)?"
+MENTION = re.compile(rf"@({PART}(?:/{PART})?)")
 
 
 def render(seats):

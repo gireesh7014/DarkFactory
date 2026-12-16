@@ -2,7 +2,7 @@
 
 This is the preparation package for three BAND Desktop seats. The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) governs the run. The [organizers' Toy mandates](../starfield-buildathon-2026/challenges/toy/mandates/) are the starting point. Keep this checkout separate from both practice output and the empty graded result repository.
 
-**Current state.** The three role templates and workflow are ready for configuration. [Offline checks passed](workflow-practice-results.md#preparation-evidence) using sample settings. The actual seat settings, live Toy results and final submission evidence are outstanding.
+**Current state.** The team has integrated three live BAND seats with the WSL check tools. For this installation use [the integrated Toy runbook](integrated-toy.md) and [practice evidence](workflow-practice-results.md). Always check the existing room first. The separate manual setup below is for other candidates.
 
 ## Implementation plan and completion criteria
 
@@ -47,4 +47,4 @@ The optional offline helper fills headers and handles in `factory/candidate/mand
 
 For manual preparation, copy all three templates, fill the same header lines, add `Effort:` and `Provider:` where applicable and replace every literal handle consistently. Keep the body unchanged. A syntactically valid header cannot prove a seat actually used that model.
 
-Run `python -B -m unittest discover -s factory -v` from the preparation root to check the helper without BAND, credentials or Docker. The [Toy rehearsal](toy-practice.md) is the next check for actual seat behavior.
+Run `python -B -m unittest discover -s factory -v` from the preparation root to check the helper and integration without BAND, credentials or Docker. The [manual Toy rehearsal](toy-practice.md) is an alternative to the integrated dispatch. Use only one dispatch procedure per attempt.
