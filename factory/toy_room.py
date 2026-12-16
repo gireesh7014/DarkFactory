@@ -107,8 +107,40 @@ def event_fields(value):
     return value if isinstance(value, dict) else {}
 
 
+def seat_status(room, role):
+    """Show the saved policy separately from the live generation. Never resolve requests."""
+    seat = ("--session", "toy-" + role)
+    host = ("--host-session", "default-" + room)
+    settings = json.loads(band(*seat, "runtime", "settings", *host))
+    config = json.loads(band(*seat, "runtime", "configuration", *host, "--json"))
+    saved = settings.get("approval_policy") or settings.get("approval") or "inherited"
+    desired = config.get("desired_generation")
+    effective = config.get("effective_generation")
+    if desired is None or effective is None:
+        state = "unknown"
+    elif desired != effective or config.get("pending_change"):
+        state = "change pending"
+    else:
+        state = "in sync"
+    rows = json.loads(band(*seat, "permissions", "list", "--json"))
+    if isinstance(rows, dict):
+        rows = rows.get("value")
+    if not isinstance(rows, list):
+        raise ValueError("Unknown BAND permissions response")
+    count = sum(row["status"] == "pending" and row["request"]["chat_id"] == room
+                for row in rows)
+    return (f"{role} saved policy={saved}, active generation={effective}, "
+            f"requested={desired} ({state}), pending tool requests={count}")
+
+
 def status():
     room = room_id()
+    for role in ROLES:
+        try:
+            print(seat_status(room, role))
+        except (subprocess.SubprocessError, ValueError, KeyError, OSError) as error:
+            print(role, "runtime status unavailable", type(error).__name__)
+    print("Room history (past permission notices can remain after resolution)", flush=True)
     recent = json.loads(band("room", "messages", room, "--json"))["messages"]
     for e in sorted(recent, key=lambda x: x["inserted_at"])[-8:]:
         if e["message_type"] in ("task", "tool_result"):
@@ -123,6 +155,10 @@ def status():
                 call = event_fields(value)
                 value = call.get("name", "tool")
             message = re.sub(r"@\[\[.*?\]\]", "@seat", str(value)).replace("\n", " ")
+            if "Permission needed:" in message:
+                message = "Recorded a permission request. See current pending counts above."
+            elif kind == "error":
+                message = re.sub(r"https?://\S+|\b[\w-]{24,}\b", "[redacted]", message)
             print(entry["inserted_at"][11:19], entry["sender_name"], message[:180])
     subprocess.run(["git", "-C", REPO, "log", "-4", "--oneline", "--all"], check=False)
 

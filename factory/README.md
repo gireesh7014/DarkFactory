@@ -2,7 +2,17 @@
 
 This is the preparation package for three BAND Desktop seats. The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) governs the run. The [organizers' Toy mandates](../starfield-buildathon-2026/challenges/toy/mandates/) are the starting point. Keep this checkout separate from both practice output and the empty graded result repository.
 
-**Current state.** The team has integrated three live BAND seats with the WSL check tools. For this installation use [the integrated Toy runbook](integrated-toy.md) and [practice evidence](workflow-practice-results.md). Always check the existing room first. The separate manual setup below is for other candidates.
+**Toy is complete.** The [four practice folders](toy-result/) preserve the Implementer's original history through `23091de7e175b2865ba7a7cb708c61142dae40cc`. The [practice evidence](workflow-practice-results.md) records all four verified claims and the operator interventions. The [integrated Toy runbook](integrated-toy.md) describes that rehearsal. The graded run still needs a fresh start.
+
+## Handoff to Aaditya
+
+The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md#eligibility) describes [Toy as unscored practice](../starfield-buildathon-2026/docs/participant-guide.md#practice-on-the-toy-example). It lists no prerequisite to finish Toy or reuse its account. Aaditya can host the team's run with his own BAND and provider access. Git transfers the templates and code. It does not transfer live seats, room access, credentials or provider quotas.
+
+1. Keep this preparation repository separate from the new result repository. Use a fresh BAND room and an empty result checkout with no saved or shared practice memory. Leave the Toy folders, history and room export here.
+2. Configure three distinct seats named Coordinator, Implementer and Reviewer. Follow [Prepare a candidate](#prepare-a-candidate) with Aaditya's actual owner-qualified handles, harnesses and model IDs. Install each rendered file on the matching seat and keep an exact copy for submission.
+3. Before dispatch, test reciprocal mentions, checkout access, Git commits, container and browser checks, and uninterrupted tool use on a disposable task. Check the active settings on each seat. Use an isolated environment for unattended execution. Start recording before the graded work begins.
+4. The [current templates](mandates/) use **one dispatch per stage**. Wait for the Reviewer's ACCEPT and a separate Coordinator FINAL on the same revision before dispatching the next stage. Use the [stage rules](../starfield-buildathon-2026/docs/participant-guide.md#build-and-check-each-stage). The old all-at-once Toy dispatch used earlier instructions. The revised templates have not completed a fresh end-to-end rehearsal.
+5. Keep the team's graded work in the fresh room and result repository. Preserve the agents' commits, download the [full graded session](../starfield-buildathon-2026/docs/participant-guide.md#record-the-room) and collect usage on the execution machine. Only the graded run's evidence belongs in the submission.
 
 ## Implementation plan and completion criteria
 

@@ -1,4 +1,5 @@
 /seats.local.json
 /candidate/
 /.practice/
+/.runs/
 __pycache__/

@@ -49,6 +49,34 @@ class PracticeTests(unittest.TestCase):
             self.assertEqual(room.event_fields(raw), {})
         self.assertEqual(room.event_fields('{"event":"complete"}')["event"], "complete")
 
+    def test_status_distinguishes_saved_policy_from_running_seat(self):
+        requests = [{"status": status, "request": {"chat_id": chat}}
+                    for status, chat in [("pending", "here"), ("pending", "elsewhere"),
+                                         ("resolved", "here")]]
+        self.band.side_effect = [
+            json.dumps({"approval_policy": "approve-all"}),
+            json.dumps({"desired_generation": 9, "effective_generation": 8}),
+            json.dumps({"value": requests}),
+        ]
+        result = room.seat_status("here", "reviewer")
+        self.assertIn("saved policy=approve-all", result)
+        self.assertIn("change pending", result)
+        self.assertIn("pending tool requests=1", result)
+        self.assertEqual([call.args[2:4] for call in self.band.call_args_list],
+                         [("runtime", "settings"), ("runtime", "configuration"),
+                          ("permissions", "list")])
+        self.assertEqual(self.band.call_args_list[0].args[4:], ("--host-session", "default-here"))
+
+    def test_status_reports_inherited_policy_and_unknown_permissions(self):
+        active = json.dumps({"desired_generation": 9, "effective_generation": 9})
+        self.band.side_effect = ["{}", active, "[]", "{}", active, "{}"]
+        result = room.seat_status("here", "coordinator")
+        self.assertIn("saved policy=inherited", result)
+        self.assertIn("in sync", result)
+        self.assertIn("pending tool requests=0", result)
+        with self.assertRaisesRegex(ValueError, "permissions response"):
+            room.seat_status("here", "coordinator")
+
     def test_open_code_two_usage_keeps_cost_unknown_and_deduplicates(self):
         message = {"id": "message", "type": "assistant",
                    "model": {"id": "route:free", "providerID": "openrouter"},

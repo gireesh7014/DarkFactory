@@ -2,6 +2,10 @@
 
 This is a private practice procedure for Windows, BAND Desktop, OpenCode and Ubuntu WSL2. Use the [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) for the actual event. The scripts on this page target **Toy only**.
 
+**The recorded four-stage room is finished.** Keep its checkout and history intact. The [results](workflow-practice-results.md) describe the temporary Copilot settings, final checks and private rehearsal clone. The three room overrides have been restored.
+
+The dispatch below describes the original all-at-once practice instructions. Later local mandate edits require one dispatch per stage. Do not pair those texts with the original four-stage dispatch. Check the installed mandate versions and authorized stage sequence together before any new attempt.
+
 ## Check the current run first
 
 From PowerShell in the preparation repository, as the Windows user running BAND, use the following read-only checks.
@@ -11,6 +15,8 @@ python -B factory/toy_room.py status
 git -C factory/.practice/infrastructure/.local/band-work/toy-result status --short --branch
 Get-ChildItem -LiteralPath factory/.practice/infrastructure/.local/band-work/checks
 ```
+
+The status command shows each seat's saved approval policy, running and requested configuration generations, and pending tool requests in this room. It never resolves them. Check recent activity for `ask_user` separately. A matching generation confirms that BAND applied the setting, while the room history shows how the seat actually behaved.
 
 Open **Dark Factory - Integrated Toy** in BAND Desktop. Use the room ID in `factory/.practice/room-id.txt` to distinguish attempts with the same name. A saved `dispatch.txt` means delivery was attempted. Check the room before doing anything else. Do not resend or start another checker during a run. A local status query cannot grant a verdict.
 
@@ -68,6 +74,41 @@ python -B factory/toy_room.py verify
 ```
 
 Check that only the account owner and its three practice seats are present. The Coordinator must be able to manage the required membership. Confirm the delivery addresses with actual reciprocal replies. The probe tests startup and the verification command tests configured settings. Live runtime behavior still needs observation.
+
+### Confirm the seats can work unattended
+
+The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md#build-and-check-each-stage) permits practice experiments. In the submitted run, the dispatch is the only human input for a stage. Any seat asking a human for a decision or waiting for a reply breaks that condition. An operator resolving the prompt through the CLI also counts as help.
+
+Use a separate disposable practice room and a clean scratch checkout to exercise the exact runtimes before committing to a setup. Check each seat's active room settings as well as its template. For the integrated Toy room, use these read-only commands.
+
+```powershell
+$room = (Get-Content -LiteralPath factory/.practice/room-id.txt -Raw).Trim()
+foreach ($seat in 'toy-coordinator', 'toy-implementer', 'toy-reviewer') {
+    band --session $seat runtime settings --host-session "default-$room"
+    band --session $seat runtime configuration --host-session "default-$room" --json
+    band --session $seat permissions list --json
+}
+```
+
+Keep command output private. A missing approval setting inherits provider behavior. In our Copilot SDK trial it resulted in manual prompts. Switching runtimes invalidates an earlier permissions test. Inspect room history for resolved prompts and questions too. A zero pending count only describes the current moment.
+
+Check that `desired_generation` equals `effective_generation` and that no change is pending. During practice, the Coordinator still asked for permission while BAND showed the saved policy at generation 9 and the running process at 8. If a setting has yet to take effect during setup, finish or safely stop any active work, reload only the affected room session in BAND and check again before dispatch. Never restart a seat to steer a submitted stage.
+
+Tool permissions and human questions are separate. For Copilot, `ask` can pause on individual tools, `deny-all` can prevent required actions and `approve-all` allows shell commands as the runtime account. A room override limits which sessions inherit the setting. It cannot confine shell commands to the working directory. The Docker harness isolates a test service, while the seat itself may still run on the host.
+
+Rehearse reading a sample spec, a directed handoff and reply, editing a disposable file, running local tests, making a scoped Git commit, conducting a Docker and browser check through WSL, reading a report and sending a verdict. Check for zero human prompts, replies and operator actions throughout. Limit access to the required workspace and tools. Prefer a dedicated isolated environment for unattended execution. Avoid global permission changes and external approval bots. Restore any temporary practice overrides once the seats finish.
+
+Validate WSL-generated reports using WSL. The command below checks the latest passing Stage 2 evidence against the current HEAD without launching tests. Replace the stage number as needed. Native Windows path sorting can change the suite digest for identical files.
+
+```powershell
+Push-Location factory/.practice/infrastructure
+try {
+    wsl.exe -d Ubuntu --exec bash toy.sh verify isolated 2
+    if ($LASTEXITCODE -ne 0) { throw "Toy evidence verification failed" }
+} finally {
+    Pop-Location
+}
+```
 
 ### 3. Dispatch once
 
