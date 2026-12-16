@@ -30,7 +30,8 @@ class PreparationTests(unittest.TestCase):
         for key, value in (
             ("handle", "@COORDINATOR"), ("handle", "missing-at"),
             ("model", "TBD"), ("model", "<model>"), ("effort", "high\nextra"),
-            ("provider", None), ("unexpected", "extra"),
+            ("provider", None), ("unexpected", "extra"), ("handle", "@a/b/c"),
+            ("handle", "@a/"), ("handle", "@/qa"), ("handle", "@a b/qa"),
         ):
             with self.subTest(key=key, value=value):
                 bad = self.seats | {"implementer": self.seats["implementer"] | {key: value}}
@@ -38,6 +39,17 @@ class PreparationTests(unittest.TestCase):
                     prepare.render(bad)
         del self.seats["reviewer"]
         with self.assertRaises(ValueError):
+            prepare.render(self.seats)
+
+    def test_owner_qualified_handles(self):
+        for role, seat in self.seats.items():
+            seat["handle"] = "@example.owner/" + role
+        for name, data in prepare.render(self.seats).items():
+            role = name.removesuffix(".md")
+            self.assertEqual(set(prepare.MENTION.findall(data.decode())),
+                             {"example.owner/" + r for r in prepare.ROLES if r != role})
+        self.seats["reviewer"]["handle"] = "@EXAMPLE.owner/IMPLEMENTER"
+        with self.assertRaisesRegex(ValueError, "distinct"):
             prepare.render(self.seats)
 
     def test_exact_headers_and_peer_handles(self):

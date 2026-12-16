@@ -1,3 +1,9 @@
 /seats.local.json
 /candidate/
+/.practice/
+/.runs/
+__pycache__/
+
+/seats.local.json
+/candidate/
 __pycache__/
