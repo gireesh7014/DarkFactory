@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 3rem auto; max-width: 24rem; text-align: center; }
+    [data-testid=counter-value] { font-size: 4rem; font-weight: 700; margin: 1rem 0; }
+    [data-testid=increment-button] { font-size: 1.25rem; padding: 0.6rem 1.6rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Shared counter</h1>
+  <div data-testid="counter-value">0</div>
+  <button type="button" data-testid="increment-button">Increment</button>
+  <script>
+    (function () {
+      var valueEl = document.querySelector('[data-testid=counter-value]');
+      var buttonEl = document.querySelector('[data-testid=increment-button]');
+
+      function show(value) {
+        valueEl.textContent = String(value);
+      }
+
+      function readCounter() {
+        return fetch('/counter').then(function (res) { return res.json(); });
+      }
+
+      readCounter().then(function (data) { show(data.value); }).catch(function () {});
+
+      buttonEl.addEventListener('click', function () {
+        fetch('/counter/increment', { method: 'POST' })
+          .then(function (res) { return res.json(); })
+          .then(function (data) { show(data.value); })
+          .catch(function () {});
+      });
+    })();
+  </script>
+</body>
+</html>
