@@ -6,6 +6,8 @@ This is the preparation package for three BAND Desktop seats. The [participant g
 
 ## Handoff to Aaditya
 
+Start with [Aaditya’s BAND runbook for Exposure](aaditya-band-runbook.md). It compares both Toy rehearsals, walks through the revised one-stage dispatch process and lists what to preserve for submission. Keep it with the human operator.
+
 The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md#eligibility) describes [Toy as unscored practice](../starfield-buildathon-2026/docs/participant-guide.md#practice-on-the-toy-example). It lists no prerequisite to finish Toy or reuse its account. Aaditya can host the team's run with his own BAND and provider access. Git transfers the templates and code. It does not transfer live seats, room access, credentials or provider quotas.
 
 1. Keep this preparation repository separate from the new result repository. Use a fresh BAND room and an empty result checkout with no saved or shared practice memory. Leave the Toy folders, history and room export here.
