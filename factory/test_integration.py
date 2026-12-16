@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import practice_seats as seats
+from practice_usage import assistant_records, totals
 import toy_room as room
 import workspace
 
@@ -47,6 +48,16 @@ class PracticeTests(unittest.TestCase):
         for raw in ("interrupted", None, "null", ["error"]):
             self.assertEqual(room.event_fields(raw), {})
         self.assertEqual(room.event_fields('{"event":"complete"}')["event"], "complete")
+
+    def test_open_code_two_usage_keeps_cost_unknown_and_deduplicates(self):
+        message = {"id": "message", "type": "assistant",
+                   "model": {"id": "route:free", "providerID": "openrouter"},
+                   "time": {"created": 1000, "completed": 2000},
+                   "tokens": {"input": 8, "cache": {"read": 7}}}
+        result = totals(assistant_records([{"type": "user"}, message, message]))
+        stats = result["models"]["openrouter/route:free"]
+        self.assertEqual((stats["input"], stats["cache_read"], stats["missing_cost"]), (8, 7, 1))
+        self.assertIsNone(stats.get("reported_usd"))
 
     def test_real_bodies_and_qualified_mentions(self):
         cfg = seats.settings("test.owner")

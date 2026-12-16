@@ -98,6 +98,16 @@ try {
 
 The collector needs a session for each seat. A run that failed before delegation may only have Coordinator usage. Preserve that separately. OpenCode estimates and provider charges are distinct. A receipt or CLI history cannot stand in for the full BAND download.
 
+### If a provider limit interrupts practice
+
+Check the error and actual session before doing anything. A slow turn, failed tool call or missing reply is insufficient evidence of quota exhaustion. Keep the current runtime while it is working. This configuration restricts both model choices to the explicit free OpenCode route.
+
+If an actual quota error stops progress, preserve the room, latest committed and working state, active checks, usage per seat and exact original mandate texts. The local 1.19.6 runtime and global 2.x runtime have separate credential stores on the execution machine. Do not copy keys between them. OpenCode 2 exports via `opencode.cmd session export --sanitize <session>`. The 1.x usage collector expects `opencode.cmd export`, so keep those snapshots separate.
+
+After a practice recovery on OpenCode 2, use `python -B factory/practice_usage.py` to collect aggregate usage for the current room bindings. It records seats that have yet to wake and keeps only counts in the ignored workspace. Capture a snapshot before another recovery. Each snapshot is cumulative for its session. A provider invoice is the source for billed spend.
+
+For a new practice configuration, check authenticated providers in the intended runtime. Use an explicit OpenRouter `:free` ID with no paid fallback. Google AI Studio and Groq also require confirmation that the selected project has no billable access. A stored login alone cannot establish that. Test the selected runtime and route on a disposable generic task, then verify the effective model, project settings, headers and room bindings together. An operator change must be recorded as assisted practice. Never switch models during a submitted stage.
+
 Follow [the submission rehearsal](../infrastructure/submission-rehearsal.md) from the **private snapshot directory**. Use the actual integrated room, actual configured texts and new checkout. Run the full four-stage audit only if the four stages were genuinely completed. Verify each RUN.md independently. The earlier smoke script recognizes a specific launch recipe and may need a different check for another service. Keep private exports and logs out of the preparation repository.
 
 ## Before a graded run
