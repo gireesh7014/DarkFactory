@@ -1,6 +1,10 @@
 # Dark Factory execution environment
 
-This is Aaditya's preparation workspace. Only the unscored Toy exercise runs here. Keep credentials in the provider login flow and private evidence in ignored `.local/`. Start PowerShell in this directory. The parent repository must include the organizer's `starfield-buildathon-2026/` release.
+This is Aaditya's preparation workspace. Toy and Exposure have separate private repositories. Keep credentials in the provider login flow and private evidence in ignored `.local/`. Start PowerShell in this directory. The parent repository must include the organizer's `starfield-buildathon-2026/` release.
+
+**19 December 2026.** See [BAND handoff repairs and rehearsal evidence](handoff-recovery.md) for the current execution checks, interrupted runs and remaining limits. The older Toy score below belongs to a different room.
+
+**Exposure, 17 December 2026.** [DF02 results and next steps](df02-results.md) include the room evidence, model usage, two isolated reports, presentation and video. The Coordinator stopped at Stage 1. Preserve this room and checkout. The team has no acceptance for the repair. See the [preparation plan](exposure-plan.md) and [operator notes](exposure-run.md).
 
 **Verified on 16 December 2026.** The private Toy clone at `0508bfa` passed the official offline checker, all four isolated stages and the separate API and browser smoke checks. The original full BAND export matched the saved room and all four reviewed revisions. See [clean-clone results](infrastructure-test-results.md#clean-clone-validation-on-16-december) and [usage](execution-and-metrics.md). The three workers are stopped. Quota recovery and a late Stage 4 handoff still need attention in the next autonomous rehearsal.
 
@@ -29,7 +33,7 @@ git -C .local/band-work/toy-result log -6 --oneline
 wsl -d Ubuntu --exec bash toy.sh check
 ```
 
-Use the existing private room and checkout when resuming. Do not replay delivered tasks. A failed offline check is expected until the complete room and other required files are present. Review the current HEAD and the independent verdict before opening another spec.
+The commands above refer to the original Toy rehearsal. Do not replay delivered tasks. A failed offline check is expected until the complete room and other required files are present. Review the current HEAD and the independent verdict before opening another spec.
 
 ## Handoff to Gireesh
 
