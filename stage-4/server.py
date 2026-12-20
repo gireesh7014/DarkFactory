@@ -552,6 +552,49 @@ def historical_state(day, known=None):
     return result
 
 
+def rebuild_deployment_exposures(deployment_id):
+    baseline = state.get("baseline")
+    if baseline is None:
+        fail(422, "validation_failed", "No history is available for that deployment")
+    result = fresh_state()
+    for key in BASELINE_KEYS:
+        result[key] = copy.deepcopy(baseline[key])
+    events = sorted(
+        (event for event in state.get("accepted_events", []) if not event.get("replay")),
+        key=lambda event: (event["day"], event["sequence"]),
+    )
+    for event in events:
+        apply_timeline_event(result, event)
+        path = event["path"]
+        if path == "/advisories":
+            reconcile_exposures(
+                event["day"], result, deployment_ids={deployment_id},
+                advisory_ids={event["response"]["advisory"]["advisory_id"]},
+            )
+        elif re.fullmatch(r"/advisories/[^/]+/(amendments|withdrawal)", path):
+            reconcile_exposures(
+                event["day"], result, deployment_ids={deployment_id},
+                advisory_ids={path.split("/")[2]},
+            )
+        elif (re.fullmatch(r"/deployments/[^/]+/scans", path)
+              and path.split("/")[2] == deployment_id):
+            reconcile_exposures(
+                event["day"], result, deployment_ids={deployment_id},
+            )
+    reconcile_exposures(
+        state["highest_day"], result, deployment_ids={deployment_id},
+    )
+    for key in [
+        key for key, exposure in state["exposures"].items()
+        if exposure["deployment_id"] == deployment_id
+    ]:
+        del state["exposures"][key]
+    state["exposures"].update({
+        key: exposure for key, exposure in result["exposures"].items()
+        if exposure["deployment_id"] == deployment_id
+    })
+
+
 def parse_as_of(value):
     try:
         day = int(value)
@@ -737,6 +780,7 @@ def idempotent(handler, role, path, body, day, operation):
         try:
             status, payload = operation()
             if status in (200, 201):
+                previous_highest_day = state["highest_day"]
                 set_highest(day)
                 state["accepted_events"].append({
                     "sequence": state["next_sequence"], "day": day,
@@ -745,10 +789,14 @@ def idempotent(handler, role, path, body, day, operation):
                 })
                 state["next_sequence"] += 1
                 if re.fullmatch(r"/deployments/[^/]+/scans", path):
-                    reconcile_exposures(
-                        state["highest_day"], state,
-                        deployment_ids={path.split("/")[2]},
-                    )
+                    deployment_id = path.split("/")[2]
+                    if day < previous_highest_day:
+                        rebuild_deployment_exposures(deployment_id)
+                    else:
+                        reconcile_exposures(
+                            state["highest_day"], state,
+                            deployment_ids={deployment_id},
+                        )
                 elif re.fullmatch(r"/advisories/[^/]+/(amendments|withdrawal)", path):
                     reconcile_exposures(
                         state["highest_day"], state,

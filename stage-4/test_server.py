@@ -641,6 +641,30 @@ class ServiceTests(unittest.TestCase):
             "scanner-token", "late-boundary-15")
         self.assertEqual(too_late[1]["error"]["code"], "stale_time")
 
+    def test_first_late_scan_opens_exposure_on_scan_day(self):
+        self.request("POST", "/releases",
+            {"package": "libz", "version": "1.0.0", "day": 0},
+            "feed-token", "first-late-release")
+        self.request("POST", "/advisories", {
+            "advisory_id": "A1", "package": "libz",
+            "ranges": [{"introduced": "1.0.0", "fixed": "2.0.0"}],
+            "severity": 50, "likelihood": 0, "day": 0,
+        }, "feed-token", "first-late-advisory")
+        self.assertEqual(self.request("POST", "/tokens", {
+            "role": "feed", "token": "feed-token-new", "day": 20,
+        }, "ops-token", "first-late-advance")[0], 200)
+
+        self.assertEqual(self.request("POST", "/deployments/d1/scans", {
+            "day": 6, "packages": [{"package": "libz", "version": "1.0.0"}],
+        }, "scanner-token", "first-late-scan")[0], 200)
+        exposures = self.request("GET", "/exposures", token="team-token")[1]["exposures"]
+        historical = self.request("GET", "/exposures?as_of=6",
+                                  token="team-token")[1]["exposures"]
+        self.assertEqual([(item["opened_day"], item["fix_by"]) for item in exposures],
+                         [(6, 96)])
+        self.assertEqual([(item["opened_day"], item["fix_by"]) for item in historical],
+                         [(6, 96)])
+
     def test_same_day_scans_follow_acceptance_order(self):
         self.create_stage_four_exposure()
         self.assertEqual(self.request("POST", "/deployments/d1/scans",
