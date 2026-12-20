@@ -524,10 +524,21 @@ def historical_state(day, known=None):
             continue
         apply_timeline_event(result, event)
         result["highest_day"] = max(result["highest_day"], event["day"])
-        if (event["path"] in ("/releases", "/advisories")
-                or re.fullmatch(r"/advisories/[^/]+/(amendments|withdrawal)", event["path"])
-                or re.fullmatch(r"/deployments/[^/]+/scans", event["path"])):
-            reconcile_exposures(event["day"], result)
+        if re.fullmatch(r"/advisories/[^/]+/(amendments|withdrawal)", event["path"]):
+            reconcile_exposures(
+                event["day"], result,
+                advisory_ids={event["path"].split("/")[2]},
+            )
+        elif re.fullmatch(r"/deployments/[^/]+/scans", event["path"]):
+            reconcile_exposures(
+                event["day"], result,
+                deployment_ids={event["path"].split("/")[2]},
+            )
+        elif event["path"] == "/advisories":
+            reconcile_exposures(
+                event["day"], result,
+                advisory_ids={event["response"]["advisory"]["advisory_id"]},
+            )
     for event in selected:
         if not re.fullmatch(r"/advisories/[^/]+/exploited", event["path"]):
             continue
@@ -539,12 +550,6 @@ def historical_state(day, known=None):
     result["highest_day"] = day
     reconcile_exposures(day, result)
     return result
-
-
-def rebuild_current_state():
-    current = historical_state(state["highest_day"])
-    for key in BASELINE_KEYS:
-        state[key] = current[key]
 
 
 def parse_as_of(value):
@@ -579,19 +584,28 @@ def accepted_until(data, deployment_id, advisory_id, day):
     return max(values) if values else None
 
 
-def reconcile_exposures(day, view=None):
+def reconcile_exposures(day, view=None, deployment_ids=None, advisory_ids=None):
     data = state if view is None else view
+    deployment_scope = set(data["deployments"]) if deployment_ids is None else set(deployment_ids)
+    advisory_scope = set(data["advisories"]) if advisory_ids is None else set(advisory_ids)
     running = {}
-    for deployment_id in data["deployments"]:
+    for deployment_id in deployment_scope:
+        if deployment_id not in data["deployments"]:
+            continue
         for item in deployment_packages(deployment_id, data, day):
             running[(deployment_id, item["ecosystem"], item["package"])] = item["version"]
     expected = {}
-    for advisory_id, advisory in data["advisories"].items():
+    for advisory_id in sorted(advisory_scope):
+        if advisory_id not in data["advisories"]:
+            continue
+        advisory = data["advisories"][advisory_id]
         if (advisory["published_day"] > day
                 or (advisory.get("withdrawn_day") is not None
                     and advisory["withdrawn_day"] <= day)):
             continue
-        for deployment_id in data["deployments"]:
+        for deployment_id in sorted(deployment_scope):
+            if deployment_id not in data["deployments"]:
+                continue
             v = running.get((deployment_id, advisory["ecosystem"], advisory["package"]))
             if v is not None and ranges_hold(v, advisory["ranges"], advisory["ecosystem"]):
                 key = exposure_key(deployment_id, advisory_id)
@@ -605,7 +619,10 @@ def reconcile_exposures(day, view=None):
     active = {}
     for key, exposure in data["exposures"].items():
         if exposure["closed_day"] is None:
-            active[exposure_key(exposure["deployment_id"], exposure["advisory_id"])] = (key, exposure)
+            exposure_key_value = exposure_key(exposure["deployment_id"], exposure["advisory_id"])
+            if (exposure["deployment_id"] in deployment_scope
+                    and exposure["advisory_id"] in advisory_scope):
+                active[exposure_key_value] = (key, exposure)
     for key, (_, exposure) in list(active.items()):
         if key not in expected:
             exposure["closed_day"] = day
@@ -727,7 +744,21 @@ def idempotent(handler, role, path, body, day, operation):
                     "response": copy.deepcopy(payload), "replay": False,
                 })
                 state["next_sequence"] += 1
-                rebuild_current_state()
+                if re.fullmatch(r"/deployments/[^/]+/scans", path):
+                    reconcile_exposures(
+                        state["highest_day"], state,
+                        deployment_ids={path.split("/")[2]},
+                    )
+                elif re.fullmatch(r"/advisories/[^/]+/(amendments|withdrawal)", path):
+                    reconcile_exposures(
+                        state["highest_day"], state,
+                        advisory_ids={path.split("/")[2]},
+                    )
+                elif path == "/advisories":
+                    reconcile_exposures(
+                        state["highest_day"], state,
+                        advisory_ids={payload["advisory"]["advisory_id"]},
+                    )
         except APIError as exc:
             state.clear()
             state.update(snapshot)
@@ -1524,7 +1555,6 @@ class Handler(BaseHTTPRequestHandler):
                             "exploited_day": None, "amended_day": None,
                             "withdrawn_day": None}
                 state["advisories"][advisory_id] = advisory
-                reconcile_exposures(day)
                 return 201, {"advisory": advisory}
             self.send_json(*idempotent(self, role, path, body, day, work))
             return
@@ -1624,7 +1654,6 @@ class Handler(BaseHTTPRequestHandler):
                     "packages": copy.deepcopy(checked),
                 })
                 refresh_scans(state)
-                reconcile_exposures(day)
                 return 200, {"deployment": deployment_json(dep_id, day)}
             self.send_json(*idempotent(self, role, path, body, day, work))
             return

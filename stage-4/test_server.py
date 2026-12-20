@@ -3,6 +3,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -652,6 +653,52 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(len(exposures), 1)
         self.assertEqual((exposures[0]["version"], exposures[0]["opened_day"]),
                          ("1.0.0", 4))
+
+    def test_large_quarter_scan_write_stays_responsive(self):
+        teams = [{"team_id": "t1", "token": "team-token"}]
+        deployments = [
+            {"deployment_id": "d%03d" % index, "team_id": "t1",
+             "criticality": 3, "windows": [0, 3]}
+            for index in range(24)
+        ]
+        self.request("POST", "/_test/reset", {
+            "teams": teams, "deployments": deployments,
+            "feed_token": "feed-token", "scanner_token": "scanner-token",
+            "ops_token": "ops-token",
+        })
+        for index in range(14):
+            package = "lib%03d" % index
+            self.request("POST", "/releases",
+                {"package": package, "version": "1.0.0", "day": 0},
+                "feed-token", "perf-release-%02d" % index)
+        for index in range(50):
+            package = "lib%03d" % (index % 14)
+            self.request("POST", "/advisories", {
+                "advisory_id": "A%03d" % index, "package": package,
+                "ranges": [{"introduced": "1.0.0", "fixed": "2.0.0"}],
+                "severity": 75, "likelihood": 0, "day": 1,
+            }, "feed-token", "perf-advisory-%02d" % index)
+        for index in range(23):
+            dep_id = "d%03d" % index
+            packages = [
+                {"package": "lib%03d" % package_index, "version": "1.0.0"}
+                for package_index in range(14)
+            ]
+            self.request("POST", "/deployments/%s/scans" % dep_id,
+                {"day": 7, "packages": packages},
+                "scanner-token", "perf-scan-%02d" % index)
+        dep_id = "d023"
+        packages = [
+            {"package": "lib%03d" % package_index, "version": "1.0.0"}
+            for package_index in range(14)
+        ]
+        started = time.monotonic()
+        status, _ = self.request("POST", "/deployments/%s/scans" % dep_id,
+            {"day": 7, "packages": packages},
+            "scanner-token", "perf-scan-last")
+        elapsed = time.monotonic() - started
+        self.assertEqual(status, 200)
+        self.assertLess(elapsed, 1.0)
 
     def test_acceptances_suppress_overdue_risk_and_plans(self):
         self.create_stage_four_exposure()
