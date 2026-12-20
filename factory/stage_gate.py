@@ -71,11 +71,34 @@ def messages(rows, seats):
         sender = roles[sender_id] if kind == "Agent" else "User"
         when = datetime.fromisoformat(row.get("inserted_at", row.get("insertedAt")))
         require(when.tzinfo is not None, "Missing BAND timezone")
-        text = row["content"].replace("\r\n", "\n").strip()
+        # A packet can end in a blank line that belongs to the original spec.
+        text = row["content"].replace("\r\n", "\n").lstrip()
         prefix = re.match(r"(?:@\[\[[^\]]+\]\]\s*)*", text)[0]
         targets = frozenset(roles.get(x, "unknown") for x in MENTION.findall(prefix))
-        events.append(Message(when, sender, targets, text[len(prefix):].strip()))
+        events.append(Message(when, sender, targets, text[len(prefix):].lstrip()))
     return sorted(events, key=lambda e: e.time)
+
+
+def complete_packet(parts, task, spec):
+    """Keep exact payloads, including blank lines across numbered messages."""
+    def contains_both(text):
+        return task.strip() in text and spec.strip() in text
+
+    # Support parts sent as lines without terminal newlines as well as raw slices.
+    if contains_both("\n".join(parts)):
+        return True
+    if len(parts) < 2:
+        return False
+    # A sender may repeat a routing preamble in *every* part. Only remove
+    # complete, identical leading lines. Never normalize payload whitespace.
+    common = os.path.commonprefix(parts)
+    preamble = common[:common.rfind("\n") + 1]
+    for header in ("", preamble) if preamble else ("",):
+        chunks = [part.removeprefix(header) for part in parts]
+        joined = "".join(c if c.endswith("\n") else c + "\n" for c in chunks)
+        if contains_both(joined):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -91,7 +114,7 @@ class Final:
 def close_stage(n, events, task, spec):
     """Validate a single dispatch, including packet contents and repair ordering."""
     require(events and events[0].sender == "User" and events[0].targets == {"Coordinator"}
-            and events[0].text == task.strip(), f"Stage {n} dispatch missing or changed")
+            and events[0].text.strip() == task.strip(), f"Stage {n} dispatch missing or changed")
     plan, assigned, candidate, accepted, final = 1, False, None, None, None
     parts, packet, rejected = {}, None, set()
     last = events[0].time
@@ -125,8 +148,8 @@ def close_stage(n, events, task, spec):
             require(parts.setdefault(i, body) == body, "Conflicting handoff text")
             if len(parts) < total:
                 continue
-            text = "\n".join(parts[j] for j in range(1, total + 1))
-            require(task.strip() in text and spec.strip() in text,
+            ordered = [parts[j] for j in range(1, total + 1)]
+            require(complete_packet(ordered, task, spec),
                     f"{action} omitted or changed the task or specification")
             parts.clear()
             packet = None
