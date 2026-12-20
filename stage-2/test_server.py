@@ -256,6 +256,26 @@ class ServiceTests(unittest.TestCase):
         for kind in ("plain", "wren", "heron", "crane"):
             self.assertIn(f'<option value="{kind}">', page)
         self.assertIn("dashboard-data\" hidden", page)
+        self.assertIn(
+            "exposure.exploited ? 'exploited' : exposure.overdue ? 'overdue' : 'open'",
+            page)
+        self.assertNotRegex(page, r"text-transform\s*:\s*capitalize")
+
+    def test_explicit_invalid_ecosystems_are_rejected(self):
+        release = {"ecosystem": None, "package": "nullpkg", "version": "1.0.0", "day": 0}
+        self.assertEqual(self.request("POST", "/releases", release,
+                                      "feed-token", "null-ecosystem-release")[0], 422)
+        advisory = {"advisory_id": "A1", "ecosystem": None, "package": "nullpkg",
+                    "ranges": [{"introduced": "1.0.0", "fixed": None}],
+                    "severity": 75, "likelihood": 0, "day": 0}
+        self.assertEqual(self.request("POST", "/advisories", advisory,
+                                      "feed-token", "null-ecosystem-advisory")[0], 422)
+        scan = {"day": 0, "packages": [
+            {"ecosystem": None, "package": "nullpkg", "version": "1.0.0"}]}
+        self.assertEqual(self.request("POST", "/deployments/d1/scans", scan,
+                                      "scanner-token", "null-ecosystem-scan")[0], 422)
+        self.assertEqual(self.request("GET", "/exposures?ecosystem=",
+                                      token="ops-token")[0], 422)
 
     def test_yanks_and_shared_ecosystem_slots(self):
         reset = {"teams": [{"team_id": "t1", "token": "team-token"}],

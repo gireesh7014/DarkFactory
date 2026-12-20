@@ -102,7 +102,6 @@ def day_value(value):
 
 
 def ecosystem(value):
-    value = "plain" if value is None else value
     if value not in ECOSYSTEMS:
         fail(422, "validation_failed", "Invalid ecosystem")
     return value
@@ -765,11 +764,8 @@ class Handler(BaseHTTPRequestHandler):
             if dep_filter is not None:
                 dep_filter = string(dep_filter, ID_RE)
                 team_visible(role, dep_filter)
-            ecosystem_filter = query.get("ecosystem", [None])[0]
-            if ecosystem_filter == "":
-                ecosystem_filter = None
-            elif ecosystem_filter is not None:
-                ecosystem_filter = ecosystem(ecosystem_filter)
+            ecosystem_filter = (ecosystem(query["ecosystem"][0])
+                                if "ecosystem" in query else None)
             if "limit" in query:
                 try:
                     limit = int(query["limit"][0])
@@ -865,7 +861,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/releases":
             require_object(body, {"ecosystem", "package", "version", "day"}, {"package", "version", "day"})
-            kind = ecosystem(body.get("ecosystem"))
+            kind = ecosystem(body.get("ecosystem", "plain"))
             package = string(body["package"], NAME_RE)
             version(body["version"], kind)
             day = day_value(body["day"])
@@ -882,7 +878,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/yanks":
             require_object(body, {"ecosystem", "package", "version", "day"},
                            {"package", "version", "day"})
-            kind = ecosystem(body.get("ecosystem"))
+            kind = ecosystem(body.get("ecosystem", "plain"))
             package = string(body["package"], NAME_RE)
             version(body["version"], kind)
             day = day_value(body["day"])
@@ -904,7 +900,7 @@ class Handler(BaseHTTPRequestHandler):
             require_object(body, {"advisory_id", "ecosystem", "package", "ranges", "severity", "likelihood", "day"},
                            {"advisory_id", "package", "ranges", "severity", "likelihood", "day"})
             advisory_id = string(body["advisory_id"], ID_RE)
-            kind = ecosystem(body.get("ecosystem"))
+            kind = ecosystem(body.get("ecosystem", "plain"))
             package = string(body["package"], NAME_RE)
             ranges = body["ranges"]
             if not isinstance(ranges, list) or not 1 <= len(ranges) <= 10:
@@ -963,7 +959,7 @@ class Handler(BaseHTTPRequestHandler):
             seen = set()
             for item in packages:
                 require_object(item, {"ecosystem", "package", "version"}, {"package", "version"})
-                kind = ecosystem(item.get("ecosystem"))
+                kind = ecosystem(item.get("ecosystem", "plain"))
                 package = string(item["package"], NAME_RE)
                 version(item["version"], kind)
                 package_key = (kind, package)
