@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exposure dashboard</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f4f6fa; }
+    body { max-width: 1080px; margin: 0 auto; padding: 2rem 1rem; }
+    h1 { margin-top: 0; }
+    .panel { background: white; border: 1px solid #dce2ed; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+    .controls { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; }
+    label { display: grid; gap: .35rem; font-weight: 600; }
+    input, select, button { font: inherit; padding: .55rem .7rem; border: 1px solid #aeb8ca; border-radius: .4rem; }
+    button { cursor: pointer; background: #203d72; color: white; border-color: #203d72; }
+    button:hover { background: #152b53; }
+    #dashboard-error { color: #9c2020; font-weight: 600; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; }
+    .metric { padding: .8rem; background: #f4f6fa; border-radius: .5rem; }
+    .metric dt { color: #526078; font-size: .9rem; }
+    .metric dd { margin: .25rem 0 0; font-size: 1.4rem; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .65rem; border-bottom: 1px solid #e3e7ef; text-align: left; }
+    th { color: #526078; }
+    .state { text-transform: capitalize; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Exposure dashboard</h1>
+    <section class="panel controls" aria-label="Dashboard controls">
+      <label for="dashboard-token">Operations token
+        <input id="dashboard-token" data-testid="dashboard-token" type="password" autocomplete="off">
+      </label>
+      <button id="dashboard-open" data-testid="dashboard-open" type="button">Open dashboard</button>
+      <button id="dashboard-refresh" data-testid="dashboard-refresh" type="button">Refresh</button>
+      <label for="exposures-ecosystem">Ecosystem
+        <select id="exposures-ecosystem" data-testid="exposures-ecosystem">
+          <option value="">All ecosystems</option>
+          <option value="plain">plain</option>
+          <option value="wren">wren</option>
+          <option value="heron">heron</option>
+          <option value="crane">crane</option>
+        </select>
+      </label>
+    </section>
+    <p id="dashboard-error" data-testid="dashboard-error" role="alert" hidden></p>
+    <section id="dashboard-data" hidden>
+      <section class="panel" aria-label="Fleet summary">
+        <dl class="summary">
+          <div class="metric"><dt>Day</dt><dd data-testid="summary-day"></dd></div>
+          <div class="metric"><dt>Open exposures</dt><dd data-testid="summary-open-exposures"></dd></div>
+          <div class="metric"><dt>Overdue</dt><dd data-testid="summary-overdue"></dd></div>
+          <div class="metric"><dt>Exploited open</dt><dd data-testid="summary-exploited-open"></dd></div>
+          <div class="metric"><dt>Risk</dt><dd data-testid="summary-risk"></dd></div>
+        </dl>
+      </section>
+      <section class="panel" aria-label="Open exposures">
+        <table>
+          <thead><tr><th>Deployment</th><th>Advisory</th><th>Package</th><th>Version</th><th>Due</th><th>State</th></tr></thead>
+          <tbody id="exposures" data-testid="exposures"></tbody>
+        </table>
+      </section>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const tokenInput = document.querySelector('[data-testid="dashboard-token"]');
+      const openButton = document.querySelector('[data-testid="dashboard-open"]');
+      const refreshButton = document.querySelector('[data-testid="dashboard-refresh"]');
+      const ecosystemSelect = document.querySelector('[data-testid="exposures-ecosystem"]');
+      const errorNode = document.querySelector('[data-testid="dashboard-error"]');
+      const dataNode = document.getElementById('dashboard-data');
+      const rowsNode = document.querySelector('[data-testid="exposures"]');
+      let opened = false;
+
+      function clearFleet() {
+        dataNode.hidden = true;
+        rowsNode.replaceChildren();
+        document.querySelectorAll('[data-testid^="summary-"]').forEach(node => {
+          node.textContent = '';
+        });
+      }
+
+      function showError(message) {
+        clearFleet();
+        errorNode.textContent = message;
+        errorNode.hidden = false;
+      }
+
+      function setSummary(summary) {
+        const values = {
+          'summary-day': summary.day,
+          'summary-open-exposures': summary.open_exposures,
+          'summary-overdue': summary.overdue,
+          'summary-exploited-open': summary.exploited_open,
+          'summary-risk': summary.risk
+        };
+        Object.entries(values).forEach(([id, value]) => {
+          document.querySelector(`[data-testid="${id}"]`).textContent = String(value);
+        });
+      }
+
+      function renderRows(exposures) {
+        rowsNode.replaceChildren();
+        exposures.forEach(exposure => {
+          const row = document.createElement('tr');
+          const base = `exposure-${exposure.deployment_id}/${exposure.advisory_id}`;
+          row.dataset.testid = base;
+          const values = [
+            [null, exposure.deployment_id],
+            [null, exposure.advisory_id],
+            [`${base}-package`, `${exposure.ecosystem} ${exposure.package}`],
+            [`${base}-version`, exposure.version],
+            [`${base}-due`, String(exposure.fix_by)],
+            [`${base}-state`, exposure.exploited ? 'exploited' : exposure.overdue ? 'overdue' : 'open']
+          ];
+          values.forEach(([testId, value], index) => {
+            const cell = document.createElement('td');
+            if (testId) {
+              cell.dataset.testid = testId;
+              if (index === 5) cell.className = 'state';
+            }
+            cell.textContent = value;
+            row.appendChild(cell);
+          });
+          rowsNode.appendChild(row);
+        });
+      }
+
+      async function loadFleet() {
+        const token = tokenInput.value;
+        const headers = { Authorization: `Bearer ${token}` };
+        errorNode.hidden = true;
+        try {
+          const summaryResponse = await fetch('/summary', { headers });
+          if (!summaryResponse.ok) throw new Error('The operations token is invalid.');
+          const query = new URLSearchParams({ limit: '50' });
+          if (ecosystemSelect.value) query.set('ecosystem', ecosystemSelect.value);
+          const exposuresResponse = await fetch(`/exposures?${query}`, { headers });
+          if (!exposuresResponse.ok) throw new Error('The operations token is invalid.');
+          const [summary, exposurePage] = await Promise.all([
+            summaryResponse.json(),
+            exposuresResponse.json()
+          ]);
+          setSummary(summary);
+          renderRows(exposurePage.exposures);
+          dataNode.hidden = false;
+          opened = true;
+        } catch (error) {
+          opened = false;
+          showError(error instanceof TypeError ? 'Unable to load the fleet.' : error.message);
+        }
+      }
+
+      openButton.addEventListener('click', () => loadFleet());
+      refreshButton.addEventListener('click', () => {
+        if (opened) loadFleet();
+      });
+      ecosystemSelect.addEventListener('change', () => {
+        if (opened) loadFleet();
+      });
+    })();
+  </script>
+</body>
+</html>
