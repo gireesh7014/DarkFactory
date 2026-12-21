@@ -1,6 +1,6 @@
-# Gireesh's BAND factory
+# BAND factory · Setup and runbooks
 
-This is the preparation package for three BAND Desktop seats. The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) governs the run. The [organizers' Toy mandates](../starfield-buildathon-2026/challenges/toy/mandates/) are the starting point. Keep this checkout separate from both practice output and the empty graded result repository.
+This package defines the Coordinator, Implementer and Reviewer roles for BAND Desktop. It includes reusable mandates, practice results and the four builds from the Exposure room. To run the application, open the [dashboard demo](dashboard-demo.md). To set up the seats for a new task, start with [Prepare a candidate](#prepare-a-candidate).
 
 ## Completed builds
 
@@ -14,6 +14,8 @@ The Toy folders preserve the original history through `23091de`. The Exposure fo
 Use [DarkFactory-Exposure](https://github.com/gireesh7014/DarkFactory-Exposure) for the event submission. The application was built in that separate repository. Both sets of stage folders here are for browsing and local use. Keep them outside any new run.
 
 ## Reusing the workflow
+
+The [participant guide](../starfield-buildathon-2026/docs/participant-guide.md) governs the hackathon run. The [organizers’ Toy mandates](../starfield-buildathon-2026/challenges/toy/mandates/) were the starting point for the workflow.
 
 Start with [Aaditya’s BAND runbook for Exposure](aaditya-band-runbook.md). It compares both Toy rehearsals, walks through the revised one-stage dispatch process and lists what to preserve for submission. Keep it with the human operator.
 
