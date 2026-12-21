@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import warnings
 
 
 SHA = r"[0-9a-f]{40}"
@@ -89,14 +90,47 @@ def complete_packet(parts, task, spec):
         return True
     if len(parts) < 2:
         return False
+    # The first message may carry just the dispatch. The specification's
+    # inner part numbers must cover the remaining messages in order.
+    section = re.compile(
+        r"(?im)^(?:current )?spec(?:ification)? \(verbatim, part (\d+)/(\d+)\):\n")
+    blocks = []
+    numbered = parts if section.search(parts[0]) else parts[1:]
+    for i, part in enumerate(numbered, 1):
+        markers = list(section.finditer(part))
+        if len(markers) != 1 or markers[0].groups() != (str(i), str(len(numbered))):
+            break
+        blocks.append(part[markers[0].end():])
+    else:
+        content = "".join(blocks).rstrip("\n")
+        source = spec.strip()
+        if (task.strip() in parts[0] and all(block.strip() for block in blocks)
+                and (content == source or content.startswith(source + "\n\nEvidence: "))):
+            return True
     # A sender may repeat a routing preamble in *every* part. Only remove
     # complete, identical leading lines. Never normalize payload whitespace.
     common = os.path.commonprefix(parts)
     preamble = common[:common.rfind("\n") + 1]
-    for header in ("", preamble) if preamble else ("",):
+    for header in dict.fromkeys(("", preamble)):
         chunks = [part.removeprefix(header) for part in parts]
-        joined = "".join(c if c.endswith("\n") else c + "\n" for c in chunks)
-        if contains_both(joined):
+        chunks = [c if c.endswith("\n") else c + "\n" for c in chunks]
+        if contains_both("".join(chunks)):
+            return True
+        # A section label can recur at the top of each continuation. It must
+        # already introduce the original payload and match byte for byte.
+        labels = set()
+        payload = []
+        for chunk in chunks:
+            line, _, rest = chunk.partition("\n")
+            if line in labels:
+                chunk = rest
+            for match in re.finditer(
+                    r"(?im)^(?:current )?(?:dispatch|task|specification|spec) \(verbatim\):\n", chunk):
+                head = chunk[match.end():].partition("\n")[0]
+                if head and any(head == src.strip().partition("\n")[0] for src in (task, spec)):
+                    labels.add(match[0].rstrip("\n"))
+            payload.append(chunk)
+        if contains_both("".join(payload)):
             return True
     return False
 
@@ -111,12 +145,24 @@ class Final:
     accepted: datetime
 
 
+def body_revision(body, first):
+    """Read the full revision from a candidate's own initial evidence lines."""
+    if first:
+        match = re.match(rf"(?:Folder: [^\n]+\n)?Commit: ({SHA})(?:;[^\n]*)?\n", body)
+    else:
+        match = re.match(rf"Evidence: frozen commit ({SHA})(?:;[^\n]*)?\n", body)
+    require(match, "Missing full candidate commit in part evidence")
+    return match[1], body[match.end():]
+
+
 def close_stage(n, events, task, spec):
     """Validate a single dispatch, including packet contents and repair ordering."""
     require(events and events[0].sender == "User" and events[0].targets == {"Coordinator"}
             and events[0].text.strip() == task.strip(), f"Stage {n} dispatch missing or changed")
     plan, assigned, candidate, accepted, final = 1, False, None, None, None
     parts, packet, rejected = {}, None, set()
+    delivered, resent = {}, set()
+    rejected_base = None
     last = events[0].time
     for event in events[1:]:
         require(event.sender != "User", "Unexpected human input")
@@ -126,39 +172,96 @@ def close_stage(n, events, task, spec):
                 "Blocked stage or human permission request")
         if action not in HEADERS:
             continue
+        # A one-line recap to the lead after closure is not a second verdict.
+        # Never use it to establish acceptance, or ignore a different revision,
+        # plan or report. A protocol message has its own evidence lines.
+        if (final and not body and event.sender == "Reviewer"
+                and event.targets == {"Coordinator"} and action == "ACCEPT"
+                and re.match(rf"ACCEPT stage {n} plan {plan},? commit {final.commit},? "
+                             rf"report {re.escape(final.run)}(?=\s|[.,]|$)",
+                             header.replace("`", ""))
+                and not re.search(r"\b(?:BLOCK(?:ED)?|HOLD|REJECT|REVOKE|DISPATCH|ASSIGN)\b",
+                                  header, re.I)):
+            continue
         require(not final and event.time > last, "Out-of-order stage evidence")
         last = event.time
+        # A lead acknowledging an already verified packet to the Reviewer
+        # has no authority to submit code. Require the current revision.
+        if (candidate and rejected and not accepted and event.sender == "Coordinator"
+                and event.targets == {"Reviewer"}
+                and re.match(rf"FIXED stage {n} plan {plan} repair {len(rejected)} received: "
+                             rf"commit {candidate}\b", header)):
+            continue
         role, suffix = HEADERS[action]
         match = re.fullmatch(rf"{action} stage {n} plan ([12])" + suffix, header)
+        embedded = False
+        if not match and action in ("READY", "FIXED"):
+            match = re.fullmatch(rf"{action} stage {n} plan ([12]) part ([1-9]\d*)/([1-9]\d*)", header)
+            embedded = True
         require(match and body.strip() and event.sender == role and
                 event.targets == {"Coordinator", "Implementer", "Reviewer"} - {role},
                 f"Invalid or misdirected {action} for stage {n}")
         p, *fields = match.groups()
+        if embedded:
+            revision, _ = body_revision(body, fields[0] == "1")
+            fields.insert(0, revision)
         if action == "ASSIGN" and p == "2" and plan == 1:
             require(assigned and not accepted, "Invalid replacement plan")
             plan, assigned, candidate, packet = 2, False, None, None
             parts.clear()
             rejected.clear()
+            rejected_base = None
+            delivered.clear()
+            resent.clear()
         require(int(p) == plan, "Stale or missing plan")
         if action in ("ASSIGN", "READY", "FIXED"):
             i, total = map(int, fields[-2:])
-            key = (action, *fields[:-2], total)
+            key = (action, embedded, len(rejected), *fields[:-2], total)
             require(i <= total and packet in (None, key), "Conflicting handoff parts")
+            # A seat may request a missing part even after the observer has
+            # seen the whole packet. Enforce the same sender, plan, recipients,
+            # header and literal body, and allow just one retry per part.
+            identity = (key, header)
+            if identity in delivered:
+                current = (not candidate if action == "ASSIGN" else
+                           not candidate or candidate == fields[0])
+                require(current and not accepted and identity not in resent
+                        and delivered[identity] == body and
+                        (action == "ASSIGN" or fields[0] not in rejected),
+                        "Conflicting, stale or repeated handoff retry")
+                resent.add(identity)
+                continue
+            delivered[identity] = body
             packet = key
-            require(parts.setdefault(i, body) == body, "Conflicting handoff text")
+            parts[i] = body
             if len(parts) < total:
                 continue
             ordered = [parts[j] for j in range(1, total + 1)]
+            if embedded:
+                ordered = [body_revision(b, j == 0)[1] for j, b in enumerate(ordered)]
             require(complete_packet(ordered, task, spec),
                     f"{action} omitted or changed the task or specification")
             parts.clear()
             packet = None
             if action == "ASSIGN":
-                require(not assigned, "Duplicate assignment")
+                if assigned:
+                    # A rejection can be followed by one explicit repair brief
+                    # for this same plan. It cannot reset the repair budget.
+                    require(rejected_base and not candidate and not accepted
+                            and re.match(rf"(?i)Repair {len(rejected)}\b", ordered[0])
+                            and re.search(rf"\bbase[ :=]+{rejected_base}\b", ordered[0], re.I),
+                            "Unrelated or duplicate assignment")
+                    rejected_base = None
                 assigned = True
             else:
+                # Determine the first submission by history. A mislabeled initial
+                # packet never counts as a repair or authorizes another write.
+                initial = embedded and action == "FIXED" and not rejected and not candidate
                 require(assigned and not candidate and fields[0] not in rejected
-                        and (action == "FIXED") == bool(rejected), "Unexpected candidate")
+                        and (initial or (action == "FIXED") == bool(rejected)), "Unexpected candidate")
+                if embedded:
+                    note = " (first candidate labeled FIXED)" if initial else ""
+                    warnings.warn(f"Stage {n}: commit in every {action} body, not header{note}")
                 candidate, ready = fields[0], event.time
             continue
         require(not parts and candidate and fields[0] == candidate,
@@ -166,6 +269,7 @@ def close_stage(n, events, task, spec):
         if action == "REJECT":
             require(not accepted and len(rejected) < 3 - plan, "Conflicting or exhausted review")
             rejected.add(candidate)
+            rejected_base = candidate
             candidate = None
         elif action == "ACCEPT":
             require(not accepted, "Conflicting acceptance")

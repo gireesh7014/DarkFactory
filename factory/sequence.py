@@ -200,10 +200,17 @@ class Sequence:
         require(not problems, "\n".join(problems))
         doc = json.loads((self.repo / "room.json").read_bytes())
         validate_export(doc, binding["room"])
-        for role in self.seats:
-            name = f"mandates/{role}.md"
-            require((self.repo / name).read_bytes() == (self.root / name).read_bytes(),
-                    f"{role} mandate differs from the run")
+        # The organizer matches filenames to display names, which can differ
+        # from role keys when an account already has seats from practice.
+        names, _ = check.parse_room(doc)
+        require(set(names) == set(binding["agents"].values()), "Unexpected exported seat identities")
+        files = list((self.repo / "mandates").glob("*.md"))
+        require(len(files) == len(self.seats), "Unexpected mandate count")
+        for title, seat_id in binding["agents"].items():
+            paths = [p for p in files if check._slug(p.stem) == check._slug(names[seat_id])]
+            source = self.root / "mandates" / f"{title.lower()}.md"
+            require(len(paths) == 1 and paths[0].read_bytes() == source.read_bytes(),
+                    f"{title} mandate differs from the run")
         self.inspect(doc["messages"], binding, packaged=True)
         print("Offline gates and stage evidence passed. Clean-clone builds and video still required.")
 
